@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VenueSpot - Complete Event Venue Management</title>
+
+    <!-- Google Fonts & FontAwesome Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Leaflet.js (Interactive Maps) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Chart.js (Analytics) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- jsPDF (PDF Invoice Export) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --primary-light: #eef2ff;
+            --secondary: #0f172a;
+            --slate: #64748b;
+            --border: rgba(226, 232, 240, 0.8);
+            --danger: #ef4444;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --radius: 14px;
+            --glass-bg: rgba(255, 255, 255, 0.9);
+            --glass-border: rgba(255, 255, 255, 0.6);
+            --shadow-sm: 0 2px 4px rgba(0,0,0,0.02);
+            --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+            --shadow-lg: 0 12px 24px -4px rgba(15, 23, 42, 0.12);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        body {
+            background-color: #f8fafc;
+            background-image:
+                radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.12) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(168, 85, 247, 0.1) 0px, transparent 50%);
+            background-attachment: fixed;
+            color: var(--secondary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Navbar */
+        .navbar {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            padding: 0.85rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .nav-left { display: flex; align-items: center; gap: 2rem; }
+        .nav-brand { font-size: 1.25rem; font-weight: 700; color: var(--primary); display: flex; align-items: center; gap: 0.75rem; }
+        .nav-tabs { display: flex; gap: 0.4rem; background: rgba(241, 245, 249, 0.8); padding: 0.35rem; border-radius: 10px; }
+        .nav-tab {
+            padding: 0.5rem 1.1rem; border-radius: 7px; font-weight: 600; font-size: 0.88rem;
+            color: var(--slate); border: none; background: transparent; cursor: pointer; transition: 0.2s;
+            display: flex; align-items: center; gap: 0.5rem;
+        }
+        .nav-tab.active { background: #fff; color: var(--primary); box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+        .user-profile { display: flex; align-items: center; gap: 0.85rem; }
+        .avatar { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), #818cf8); color: white; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+        .logout-btn { background: none; border: none; color: var(--slate); cursor: pointer; font-size: 1.1rem; transition: 0.2s; }
+        .logout-btn:hover { color: var(--danger); }
+
+        /* Container Layout */
+        .container { max-width: 1280px; margin: 1.5rem auto; padding: 0 1.5rem; width: 100%; flex: 1; }
+
+        .hero-banner {
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4338ca 100%);
+            color: white; padding: 1.75rem 2.25rem; border-radius: var(--radius); margin-bottom: 1.5rem;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .hero-text h1 { font-size: 1.5rem; font-weight: 700; margin-bottom: 0.3rem; }
+        .hero-text p { font-size: 0.9rem; color: #c7d2fe; }
+
+        /* Dashboard Stats */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+        .stat-card {
+            background: var(--glass-bg); backdrop-filter: blur(12px); padding: 1.1rem 1.25rem;
+            border-radius: var(--radius); border: 1px solid var(--glass-border); display: flex; align-items: center; justify-content: space-between;
+        }
+        .stat-info h4 { font-size: 0.8rem; color: var(--slate); margin-bottom: 0.2rem; }
+        .stat-info div { font-size: 1.4rem; font-weight: 700; }
+        .stat-icon { width: 44px; height: 44px; border-radius: 10px; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+
+        /* Multi-Filter Bar */
+        .filter-card {
+            background: var(--glass-bg); backdrop-filter: blur(12px); border-radius: var(--radius);
+            border: 1px solid var(--glass-border); padding: 1.25rem; margin-bottom: 1.5rem;
+            display: flex; flex-wrap: wrap; gap: 1rem; align-items: center;
+        }
+        .filter-group { display: flex; flex-direction: column; gap: 0.35rem; flex: 1; min-width: 170px; }
+        .filter-group label { font-size: 0.78rem; font-weight: 700; color: var(--slate); text-transform: uppercase; }
+        .filter-control {
+            padding: 0.6rem 0.85rem; border-radius: 8px; border: 1px solid var(--border);
+            outline: none; font-size: 0.88rem; background: #fff;
+        }
+
+        /* Buttons & Actions */
+        .btn {
+            padding: 0.6rem 1.1rem; border-radius: 8px; border: none; font-weight: 600; font-size: 0.85rem;
+            cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; transition: 0.2s;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-secondary { background: #e2e8f0; color: var(--secondary); }
+        .btn-secondary:hover { background: #cbd5e1; }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--slate); }
+        .btn-outline:hover { background: var(--primary-light); color: var(--primary); }
+
+        /* Venue Cards */
+        .venue-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 1.5rem; }
+        .venue-card {
+            background: var(--glass-bg); backdrop-filter: blur(12px); border-radius: var(--radius);
+            border: 1px solid var(--glass-border); overflow: hidden; display: flex; flex-direction: column; transition: transform 0.2s;
+        }
+        .venue-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+        .card-cover { height: 180px; background-size: cover; background-position: center; position: relative; }
+        .rating-badge { position: absolute; top: 10px; right: 10px; background: rgba(15, 23, 42, 0.88); color: #fbbf24; padding: 0.3rem 0.6rem; border-radius: 20px; font-size: 0.78rem; font-weight: 700; }
+        .catering-badge { position: absolute; top: 10px; left: 10px; background: rgba(15, 23, 42, 0.85); color: #38bdf8; padding: 0.3rem 0.65rem; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+        .card-actions-top { position: absolute; bottom: 10px; right: 10px; display: flex; gap: 0.4rem; }
+        .card-btn-circle { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.9); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--secondary); font-size: 0.85rem; }
+        .card-btn-circle:hover { background: #fff; color: var(--primary); }
+
+        .venue-card-body { padding: 1.2rem; display: flex; flex-direction: column; flex: 1; }
+        .venue-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.4rem; }
+        .venue-meta { display: flex; gap: 0.85rem; font-size: 0.82rem; color: var(--slate); margin-bottom: 0.75rem; }
+        .venue-desc { font-size: 0.85rem; color: #475569; line-height: 1.4; margin-bottom: 1rem; flex: 1; }
+        .card-footer { display: flex; align-items: center; justify-content: space-between; padding-top: 0.85rem; border-top: 1px solid var(--border); gap: 0.4rem; }
+        .price-tag { font-size: 1.15rem; font-weight: 700; color: var(--primary); }
+        .price-tag span { font-size: 0.78rem; font-weight: 400; color: var(--slate); }
+
+        /* Floating Comparison Bar */
+        .compare-bar {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            background: var(--secondary); color: white; padding: 0.85rem 1.5rem; border-radius: 30px;
+            box-shadow: var(--shadow-lg); display: flex; align-items: center; gap: 1.25rem; z-index: 500; transition: all 0.3s ease;
+        }
+
+        /* Analytics Section & Map Layout */
+        .analytics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.5rem; }
+        @media (max-width: 900px) { .analytics-grid { grid-template-columns: 1fr; } }
+        .chart-card { background: var(--glass-bg); backdrop-filter: blur(12px); border-radius: var(--radius); border: 1px solid var(--glass-border); padding: 1.25rem; }
+        .chart-card h3 { font-size: 1rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+        #map { height: 340px; border-radius: 10px; width: 100%; z-index: 1; }
+
+        /* Table Design */
+        .table-card { background: var(--glass-bg); backdrop-filter: blur(12px); border-radius: var(--radius); border: 1px solid var(--glass-border); overflow-x: auto; }
+        .data-table { width: 100%; border-collapse: collapse; text-align: left; }
+        .data-table th { background: rgba(241, 245, 249, 0.8); padding: 0.85rem 1.1rem; font-size: 0.8rem; font-weight: 600; color: var(--slate); text-transform: uppercase; }
+        .data-table td { padding: 0.85rem 1.1rem; border-bottom: 1px solid var(--border); font-size: 0.88rem; }
+
+        /* Modals */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; visibility: hidden; transition: 0.25s ease; }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal-card { background: #fff; border-radius: var(--radius); width: 100%; max-width: 580px; box-shadow: var(--shadow-lg); overflow: hidden; max-height: 90vh; display: flex; flex-direction: column; }
+        .modal-card.wide { max-width: 850px; }
+        .modal-header { padding: 1.1rem 1.4rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+        .modal-body { padding: 1.4rem; overflow-y: auto; flex: 1; }
+        .modal-footer { padding: 1rem 1.4rem; border-top: 1px solid var(--border); background: #f8fafc; display: flex; justify-content: flex-end; gap: 0.75rem; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
+        .form-group { margin-bottom: 0.85rem; }
+        .form-group label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.35rem; }
+        .form-control { width: 100%; padding: 0.6rem 0.8rem; border-radius: 8px; border: 1px solid var(--border); outline: none; font-size: 0.88rem; }
+
+        /* Gallery Carousel */
+        .carousel-container { position: relative; width: 100%; height: 320px; background: #000; border-radius: 10px; overflow: hidden; margin-bottom: 1rem; }
+        .carousel-img { width: 100%; height: 100%; object-fit: cover; }
+        .carousel-btn { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,0.5); color: white; border: none; padding: 0.75rem; cursor: pointer; font-size: 1.2rem; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
+        .carousel-btn.left { left: 10px; } .carousel-btn.right { right: 10px; }
+
+        /* Comparison Table */
+        .compare-table { width: 100%; border-collapse: collapse; }
+        .compare-table th, .compare-table td { padding: 0.75rem; border: 1px solid var(--border); text-align: center; font-size: 0.88rem; }
+        .compare-table th:first-child, .compare-table td:first-child { text-align: left; font-weight: 600; background: #f8fafc; }
+
+        #toastContainer { position: fixed; bottom: 20px; right: 20px; z-index: 2000; display: flex; flex-direction: column; gap: 10px; }
+        .toast { background: var(--secondary); color: white; padding: 0.85rem 1.2rem; border-radius: 10px; display: flex; align-items: center; gap: 0.75rem; font-size: 0.88rem; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar">
+    <div class="nav-left">
+        <div class="nav-brand">
+            <i class="fa-solid fa-building-columns"></i>
+            <span>VenueSpot Pro</span>
+        </div>
+        <div class="nav-tabs">
+            <button class="nav-tab active" onclick="switchTab('venuesTab', this)"><i class="fa-solid fa-layer-group"></i> Venues</button>
+            <button class="nav-tab" onclick="switchTab('bookingsTab', this)"><i class="fa-solid fa-calendar-check"></i> Reservations</button>
+            <button class="nav-tab" onclick="switchTab('analyticsTab', this)"><i class="fa-solid fa-chart-pie"></i> Analytics & Map</button>
+        </div>
+    </div>
+    <div class="user-profile">
+        <div class="avatar" id="avatarLetter">A</div>
+        <span style="font-weight:600; font-size:0.88rem;" id="usernameDisplay">Admin</span>
+        <!-- Connected Logout Button -->
+        <button class="logout-btn" id="logoutBtn" onclick="handleLogout()" title="Logout">
+            <i class="fa-solid fa-right-from-bracket"></i>
+        </button>
+    </div>
+</nav>
+
+<div class="container">
+    <!-- Hero Banner -->
+    <div class="hero-banner">
+        <div class="hero-text">
+            <h1>Venue Operations & Booking Intelligence</h1>
+            <p>Filter event spots, verify real-time date availability, track interactive analytics, and manage venue locations.</p>
+        </div>
+        <button class="btn btn-primary" style="background:#fff; color:var(--primary);" id="addVenueBtn" onclick="openModal('addVenueModal')">
+            <i class="fa-solid fa-plus"></i> Add New Spot
+        </button>
+    </div>
+
+    <!-- Dashboard Quick Stats -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-info"><h4>Total Venues</h4><div id="statVenuesCount">0</div></div>
+            <div class="stat-icon"><i class="fa-solid fa-city"></i></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-info"><h4>Confirmed Bookings</h4><div id="statBookingsCount">0</div></div>
+            <div class="stat-icon"><i class="fa-solid fa-receipt"></i></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-info"><h4>Total Revenue</h4><div id="statTotalRevenue">$0</div></div>
+            <div class="stat-icon"><i class="fa-solid fa-dollar-sign"></i></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-info"><h4>Average Rating</h4><div id="statAvgRating">0.0 ★</div></div>
+            <div class="stat-icon"><i class="fa-solid fa-star"></i></div>
+        </div>
+    </div>
+
+    <!-- Tab 1: Venues List & Filter Bar -->
+    <div id="venuesTab">
+        <!-- Multi-Filter Bar -->
+        <div class="filter-card">
+            <div class="filter-group">
+                <label>Search Keyword</label>
+                <input type="text" id="searchInput" class="filter-control" placeholder="Search name, city..." oninput="applyFilters()">
+            </div>
+            <div class="filter-group">
+                <label>Max Price ($<span id="priceVal">5000</span>)</label>
+                <input type="range" id="priceFilter" min="500" max="5000" step="100" value="5000" class="filter-control" oninput="document.getElementById('priceVal').innerText=this.value; applyFilters()">
+            </div>
+            <div class="filter-group">
+                <label>Min Capacity</label>
+                <input type="number" id="capacityFilter" class="filter-control" placeholder="e.g. 200" oninput="applyFilters()">
+            </div>
+            <div class="filter-group">
+                <label>Catering Type</label>
+                <select id="cateringFilter" class="filter-control" onchange="applyFilters()">
+                    <option value="">All Catering Types</option>
+                    <option value="In-House Gourmet Catering">In-House Gourmet</option>
+                    <option value="Outside Caterers Allowed">Outside Caterers Allowed</option>
+                    <option value="Full Service (Food & Drinks)">Full Service</option>
+                    <option value="Self-Catering / No In-House">Self-Catering</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Min Rating</label>
+                <select id="ratingFilter" class="filter-control" onchange="applyFilters()">
+                    <option value="0">All Ratings</option>
+                    <option value="4.5">4.5+ Stars</option>
+                    <option value="4.0">4.0+ Stars</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="venue-grid" id="venueGrid"></div>
+    </div>
+
+    <!-- Tab 2: Reservations Table & CSV Export -->
+    <div id="bookingsTab" class="hidden">
+        <div style="display:flex; justify-space:between; align-items:center; margin-bottom: 1rem;">
+            <h2>Venue Reservations</h2>
+            <button class="btn btn-secondary" onclick="exportBookingsToCSV()"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+        </div>
+        <div class="table-card">
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Customer Name</th>
+                    <th>Email</th>
+                    <th>Date</th>
+                    <th>Venue</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody id="bookingsTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Tab 3: Interactive Map & Chart Analytics -->
+    <div id="analyticsTab" class="hidden">
+        <div class="analytics-grid">
+            <div class="chart-card">
+                <h3><i class="fa-solid fa-chart-column" style="color:var(--primary);"></i> Revenue per Venue ($)</h3>
+                <canvas id="revenueChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3><i class="fa-solid fa-map-location-dot" style="color:var(--primary);"></i> Interactive Map Locations</h3>
+                <div id="map"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Floating Comparison Sticky Bar -->
+<div id="compareBar" class="compare-bar hidden">
+    <span><strong id="compareCount">0</strong> venues selected to compare</span>
+    <div style="display:flex; gap:0.5rem;">
+        <button class="btn btn-primary" onclick="openComparisonModal()">Compare Now</button>
+        <button class="btn btn-secondary" onclick="clearComparison()">Clear</button>
+    </div>
+</div>
+
+<!-- Modal: Add Venue -->
+<div class="modal-overlay" id="addVenueModal">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3>Add New Event Spot</h3>
+            <button class="logout-btn" onclick="closeModal('addVenueModal')">&times;</button>
+        </div>
+        <form onsubmit="handleCreateVenue(event)">
+            <div class="modal-body">
+                <div class="form-group"><label>Venue Name</label><input type="text" id="vName" class="form-control" required></div>
+                <div class="form-grid">
+                    <div class="form-group"><label>City / State</label><input type="text" id="vLocation" class="form-control" required></div>
+                    <div class="form-group"><label>Price ($/day)</label><input type="number" id="vPrice" class="form-control" required></div>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group"><label>Max Guests</label><input type="number" id="vCapacity" class="form-control" required></div>
+                    <div class="form-group">
+                        <label>Catering Type</label>
+                        <select id="vCatering" class="form-control" required>
+                            <option value="In-House Gourmet Catering">In-House Gourmet Catering</option>
+                            <option value="Outside Caterers Allowed">Outside Caterers Allowed</option>
+                            <option value="Full Service (Food & Drinks)">Full Service (Food & Drinks)</option>
+                            <option value="Self-Catering / No In-House">Self-Catering / No In-House</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group"><label>Image URLs (comma-separated)</label><input type="text" id="vImages" class="form-control" placeholder="https://..., https://..."></div>
+                <div class="form-group"><label>Description</label><textarea id="vDesc" class="form-control" rows="2"></textarea></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('addVenueModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Venue</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Image Gallery Lightbox -->
+<div class="modal-overlay" id="galleryModal">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 id="galleryTitle">Venue Photos</h3>
+            <button class="logout-btn" onclick="closeModal('galleryModal')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="carousel-container">
+                <img id="carouselImg" src="" class="carousel-img" alt="Gallery photo">
+                <button class="carousel-btn left" onclick="prevImage()"><i class="fa-solid fa-chevron-left"></i></button>
+                <button class="carousel-btn right" onclick="nextImage()"><i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Side-by-Side Venue Comparison -->
+<div class="modal-overlay" id="compareModal">
+    <div class="modal-card wide">
+        <div class="modal-header">
+            <h3>Side-by-Side Venue Comparison</h3>
+            <button class="logout-btn" onclick="closeModal('compareModal')">&times;</button>
+        </div>
+        <div class="modal-body" id="compareBody"></div>
+    </div>
+</div>
+
+<!-- Modal: Venue Reviews -->
+<div class="modal-overlay" id="reviewsModal">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3>Reviews for <span id="reviewVenueTitle">Venue</span></h3>
+            <button class="logout-btn" onclick="closeModal('reviewsModal')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div id="reviewsList" style="max-height:220px; overflow-y:auto; margin-bottom:1rem;"></div>
+            <form onsubmit="handleAddReview(event)">
+                <input type="hidden" id="reviewVenueId">
+                <div class="form-grid">
+                    <div class="form-group"><label>Your Name</label><input type="text" id="rAuthor" class="form-control" required></div>
+                    <div class="form-group">
+                        <label>Rating</label>
+                        <select id="rRating" class="form-control" required>
+                            <option value="5">5 Stars</option>
+                            <option value="4">4 Stars</option>
+                            <option value="3">3 Stars</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group"><label>Comments</label><textarea id="rComment" class="form-control" rows="2" required></textarea></div>
+                <button type="submit" class="btn btn-primary" style="width:100%;">Post Review</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Book Venue Spot -->
+<div class="modal-overlay" id="bookingModal">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3>Reserve <span id="bookingVenueTitle">Venue</span></h3>
+            <button class="logout-btn" onclick="closeModal('bookingModal')">&times;</button>
+        </div>
+        <form onsubmit="handleCreateBooking(event)">
+            <input type="hidden" id="bookingVenueId">
+            <div class="modal-body">
+                <div class="form-group"><label>Customer Full Name</label><input type="text" id="bName" class="form-control" required></div>
+                <div class="form-group"><label>Email Address</label><input type="email" id="bEmail" class="form-control" required></div>
+                <div class="form-group">
+                    <label>Event Date (Checks Availability)</label>
+                    <input type="date" id="bDate" class="form-control" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('bookingModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Confirm Booking</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="toastContainer"></div>
+
+<script>
+    const API_BASE = '/api';
+    let allVenues = [];
+    let allBookings = [];
+    let selectedCompareIds = [];
+    let currentGalleryImages = [];
+    let currentGalleryIdx = 0;
+    let leafletMap = null;
+    let revenueChart = null;
+
+    const INITIAL_VENUES = [
+        {
+            id: 1,
+            name: "The Crystal Pavilion",
+            location: "New York, NY",
+            lat: 40.7128, lng: -74.0060,
+            price: 3500.00,
+            capacity: 450,
+            catering: "In-House Gourmet Catering",
+            images: [
+                "https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=800&q=80",
+                "https://images.unsplash.com/photo-1544077960-604201fe74bc?auto=format&fit=crop&w=800&q=80"
+            ],
+            description: "Glass-walled architectural masterpiece with panoramic skyline views.",
+            reviews: [{ author: "Michael B.", rating: 5, comment: "Unbelievable views!", date: "2026-06-12" }]
+        },
+        {
+            id: 2,
+            name: "Starlight Haven Gardens",
+            location: "Los Angeles, CA",
+            lat: 34.0522, lng: -118.2437,
+            price: 2200.00,
+            capacity: 250,
+            catering: "Full Service (Food & Drinks)",
+            images: [
+                "https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=800&q=80"
+            ],
+            description: "Lush botanical garden setting featuring fairy-lit canopy trees and fountains.",
+            reviews: [{ author: "David K.", rating: 4, comment: "Beautiful outdoors!", date: "2026-05-20" }]
+        },
+        {
+            id: 3,
+            name: "Urban Loft & Rooftop Deck",
+            location: "Austin, TX",
+            lat: 30.2672, lng: -97.7431,
+            price: 1250.00,
+            capacity: 150,
+            catering: "Outside Caterers Allowed",
+            images: [
+                "https://images.unsplash.com/photo-1527529482837-4698179dc6ce?auto=format&fit=crop&w=800&q=80"
+            ],
+            description: "Industrial-chic space with exposed brick walls and downtown skyline views.",
+            reviews: [{ author: "Liam R.", rating: 4, comment: "Great tech launch vibe.", date: "2026-06-04" }]
+        }
+    ];
+
+    const INITIAL_BOOKINGS = [
+        { id: 101, customerName: "Sarah Connor", customerEmail: "sarah@sky.net", bookingDate: "2026-09-15", venue: { id: 1 }, status: "Confirmed" },
+        { id: 102, customerName: "James Bond", customerEmail: "007@mi6.gov.uk", bookingDate: "2026-10-01", venue: { id: 2 }, status: "Pending" }
+    ];
+
+    // 1. Updated Logout Handler to Redirect directly to login.html
+    function handleLogout() {
+        localStorage.clear();
+        sessionStorage.clear();
+        window.location.href = 'login.html';
+    }
+
+    // 2. Auth Check Handler
+    function checkAuth() {
+        const rawUser = localStorage.getItem('user') || sessionStorage.getItem('user');
+        if (rawUser) {
+            const userObj = JSON.parse(rawUser);
+            document.getElementById('usernameDisplay').innerText = userObj.username || 'Admin';
+            document.getElementById('avatarLetter').innerText = (userObj.username || 'A').charAt(0).toUpperCase();
+        } else {
+            document.getElementById('usernameDisplay').innerText = 'Admin';
+            document.getElementById('avatarLetter').innerText = 'A';
+        }
+        return true;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        checkAuth();
+        fetchVenues();
+        fetchBookings();
+    });
+
+    function switchTab(tabId, el) {
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+        el.classList.add('active');
+        document.getElementById('venuesTab').classList.add('hidden');
+        document.getElementById('bookingsTab').classList.add('hidden');
+        document.getElementById('analyticsTab').classList.add('hidden');
+        document.getElementById(tabId).classList.remove('hidden');
+
+        if (tabId === 'analyticsTab') {
+            setTimeout(() => { initMap(); renderCharts(); }, 100);
+        }
+    }
+
+    async function fetchVenues() {
+        try {
+            const res = await fetch(`${API_BASE}/venues`);
+            if (res.ok) allVenues = await res.json();
+            else allVenues = INITIAL_VENUES;
+        } catch (e) { allVenues = INITIAL_VENUES; }
+        applyFilters();
+        updateStats();
+    }
+
+    async function fetchBookings() {
+        try {
+            const res = await fetch(`${API_BASE}/bookings`);
+            if (res.ok) allBookings = await res.json();
+            else allBookings = INITIAL_BOOKINGS;
+        } catch (e) { allBookings = INITIAL_BOOKINGS; }
+        renderBookings(allBookings);
+        updateStats();
+    }
+
+    function getRatingInfo(venue) {
+        if (!venue.reviews || venue.reviews.length === 0) return { avg: "0.0", count: 0, text: "NEW" };
+        const sum = venue.reviews.reduce((acc, r) => acc + Number(r.rating), 0);
+        const avg = (sum / venue.reviews.length).toFixed(1);
+        return { avg, count: venue.reviews.length, text: `${avg} ★ (${venue.reviews.length})` };
+    }
+
+    function applyFilters() {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        const maxPrice = parseFloat(document.getElementById('priceFilter').value) || 999999;
+        const minCap = parseInt(document.getElementById('capacityFilter').value) || 0;
+        const catering = document.getElementById('cateringFilter').value;
+        const minRating = parseFloat(document.getElementById('ratingFilter').value) || 0;
+
+        const filtered = allVenues.filter(v => {
+            const rInfo = getRatingInfo(v);
+            const matchesName = v.name.toLowerCase().includes(query) || v.location.toLowerCase().includes(query);
+            const matchesPrice = v.price <= maxPrice;
+            const matchesCap = v.capacity >= minCap;
+            const matchesCatering = !catering || v.catering === catering;
+            const matchesRating = parseFloat(rInfo.avg) >= minRating || (rInfo.count === 0 && minRating === 0);
+
+            return matchesName && matchesPrice && matchesCap && matchesCatering && matchesRating;
+        });
+
+        renderVenues(filtered);
+    }
+
+    function renderVenues(venues) {
+        const grid = document.getElementById('venueGrid');
+        grid.innerHTML = '';
+
+        if (venues.length === 0) {
+            grid.innerHTML = `<div style="grid-column: 1/-1; text-align:center; padding:3rem; color:var(--slate);">No venue spots matched your specific filter criteria.</div>`;
+            return;
+        }
+
+        venues.forEach(v => {
+            const rInfo = getRatingInfo(v);
+            const isSelected = selectedCompareIds.includes(v.id);
+            const firstImg = (v.images && v.images.length > 0) ? v.images[0] : (v.imageUrl || "https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=800&q=80");
+
+            const card = document.createElement('div');
+            card.className = 'venue-card';
+            card.innerHTML = `
+                <div class="card-cover" style="background-image: url('${firstImg}');">
+                    <span class="catering-badge"><i class="fa-solid fa-utensils"></i> ${v.catering || 'Catering Option'}</span>
+                    <div class="rating-badge">${rInfo.text}</div>
+                    <div class="card-actions-top">
+                        <button class="card-btn-circle" onclick="openGallery(${v.id})" title="View Photo Gallery"><i class="fa-solid fa-images"></i></button>
+                    </div>
+                </div>
+                <div class="venue-card-body">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                        <h3 class="venue-title">${v.name}</h3>
+                        <label style="font-size:0.75rem; color:var(--slate); cursor:pointer; display:flex; align-items:center; gap:0.25rem;">
+                            <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleCompare(${v.id})"> Compare
+                        </label>
+                    </div>
+                    <div class="venue-meta">
+                        <span><i class="fa-solid fa-location-dot"></i> ${v.location}</span>
+                        <span><i class="fa-solid fa-users"></i> Max ${v.capacity}</span>
+                    </div>
+                    <p class="venue-desc">${v.description || 'Flexible event space available for reservation.'}</p>
+                    <div class="card-footer">
+                        <div class="price-tag">$${v.price} <span>/ day</span></div>
+                        <div style="display:flex; gap:0.35rem;">
+                            <button class="btn btn-outline" onclick="openReviewsModal(${v.id})"><i class="fa-regular fa-comment"></i> (${rInfo.count})</button>
+                            <button class="btn btn-primary" onclick="openBookingModal(${v.id}, '${escapeHtml(v.name)}')">Book Spot</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+    }
+
+    function toggleCompare(id) {
+        if (selectedCompareIds.includes(id)) {
+            selectedCompareIds = selectedCompareIds.filter(x => x !== id);
+        } else {
+            if (selectedCompareIds.length >= 3) {
+                showToast("You can compare up to 3 venues max.");
+                applyFilters();
+                return;
+            }
+            selectedCompareIds.push(id);
+        }
+
+        const compareBar = document.getElementById('compareBar');
+        if (selectedCompareIds.length > 0) {
+            compareBar.classList.remove('hidden');
+            document.getElementById('compareCount').innerText = selectedCompareIds.length;
+        } else {
+            compareBar.classList.add('hidden');
+        }
+    }
+
+    function clearComparison() {
+        selectedCompareIds = [];
+        document.getElementById('compareBar').classList.add('hidden');
+        applyFilters();
+    }
+
+    function openComparisonModal() {
+        const list = allVenues.filter(v => selectedCompareIds.includes(v.id));
+        if (list.length === 0) return;
+
+        let html = `<table class="compare-table"><thead><tr><th>Feature</th>`;
+        list.forEach(v => { html += `<th>${v.name}</th>`; });
+        html += `</tr></thead><tbody>
+            <tr><td>Location</td>${list.map(v => `<td>${v.location}</td>`).join('')}</tr>
+            <tr><td>Daily Price</td>${list.map(v => `<td><strong>$${v.price}</strong></td>`).join('')}</tr>
+            <tr><td>Guest Capacity</td>${list.map(v => `<td>${v.capacity} guests</td>`).join('')}</tr>
+            <tr><td>Catering Option</td>${list.map(v => `<td>${v.catering}</td>`).join('')}</tr>
+            <tr><td>Average Rating</td>${list.map(v => `<td>${getRatingInfo(v).text}</td>`).join('')}</tr>
+        </tbody></table>`;
+
+        document.getElementById('compareBody').innerHTML = html;
+        openModal('compareModal');
+    }
+
+    function openGallery(venueId) {
+        const v = allVenues.find(x => x.id === venueId);
+        if (!v) return;
+
+        currentGalleryImages = v.images && v.images.length > 0 ? v.images : [v.imageUrl || "https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=800&q=80"];
+        currentGalleryIdx = 0;
+
+        document.getElementById('galleryTitle').innerText = `${v.name} - Photos`;
+        updateGalleryImage();
+        openModal('galleryModal');
+    }
+
+    function updateGalleryImage() {
+        document.getElementById('carouselImg').src = currentGalleryImages[currentGalleryIdx];
+    }
+
+    function nextImage() {
+        currentGalleryIdx = (currentGalleryIdx + 1) % currentGalleryImages.length;
+        updateGalleryImage();
+    }
+
+    function prevImage() {
+        currentGalleryIdx = (currentGalleryIdx - 1 + currentGalleryImages.length) % currentGalleryImages.length;
+        updateGalleryImage();
+    }
+
+    function handleCreateBooking(e) {
+        e.preventDefault();
+        const venueId = parseInt(document.getElementById('bookingVenueId').value);
+        const dateVal = document.getElementById('bDate').value;
+
+        const isCollision = allBookings.some(b => b.venue && b.venue.id === venueId && b.bookingDate === dateVal && b.status !== 'Cancelled');
+
+        if (isCollision) {
+            alert(`⚠️ Date Conflict: This venue is already reserved on ${dateVal}. Please choose a different date.`);
+            return;
+        }
+
+        const newBooking = {
+            id: allBookings.length + 101,
+            customerName: document.getElementById('bName').value,
+            customerEmail: document.getElementById('bEmail').value,
+            bookingDate: dateVal,
+            venue: { id: venueId },
+            status: "Confirmed"
+        };
+
+        allBookings.push(newBooking);
+        renderBookings(allBookings);
+        updateStats();
+        showToast("Reservation successfully confirmed!");
+        closeModal('bookingModal');
+    }
+
+    function renderBookings(bookings) {
+        const tbody = document.getElementById('bookingsTableBody');
+        tbody.innerHTML = '';
+
+        if (bookings.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:2rem;">No reservations found.</td></tr>`;
+            return;
+        }
+
+        bookings.forEach(b => {
+            const venueObj = allVenues.find(v => v.id === (b.venue ? b.venue.id : 0)) || { name: `Venue #${b.venue?.id}` };
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>#${b.id}</strong></td>
+                <td>${escapeHtml(b.customerName)}</td>
+                <td>${escapeHtml(b.customerEmail)}</td>
+                <td>${b.bookingDate}</td>
+                <td>${escapeHtml(venueObj.name)}</td>
+                <td>
+                    <select onchange="updateBookingStatus(${b.id}, this.value)" class="form-control" style="font-size:0.8rem; padding:0.2rem 0.4rem;">
+                        <option value="Confirmed" ${b.status === 'Confirmed' ? 'selected' : ''}>Confirmed</option>
+                        <option value="Pending" ${b.status === 'Pending' ? 'selected' : ''}>Pending</option>
+                        <option value="Cancelled" ${b.status === 'Cancelled' ? 'selected' : ''}>Cancelled</option>
+                    </select>
+                </td>
+                <td>
+                    <button class="btn btn-outline" style="padding:0.3rem 0.6rem; font-size:0.75rem;" onclick="generateReceiptPDF(${b.id})">
+                        <i class="fa-solid fa-file-pdf"></i> Receipt
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function updateBookingStatus(bookingId, newStatus) {
+        const b = allBookings.find(x => x.id === bookingId);
+        if (b) {
+            b.status = newStatus;
+            updateStats();
+            showToast(`Booking #${bookingId} marked as ${newStatus}`);
+        }
+    }
+
+    function generateReceiptPDF(bookingId) {
+        const b = allBookings.find(x => x.id === bookingId);
+        if (!b) return;
+
+        const venueObj = allVenues.find(v => v.id === (b.venue ? b.venue.id : 0)) || { name: "Selected Venue", price: 0 };
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+
+        doc.setFontSize(20);
+        doc.setTextColor(79, 70, 229);
+        doc.text("VenueSpot Official Reservation Receipt", 14, 22);
+
+        doc.setFontSize(10);
+        doc.setTextColor(100);
+        doc.text(`Receipt ID: #REC-${b.id}`, 14, 30);
+        doc.text(`Issued Date: ${new Date().toLocaleDateString()}`, 14, 35);
+
+        doc.line(14, 40, 196, 40);
+
+        doc.setFontSize(12);
+        doc.setTextColor(15, 23, 42);
+        doc.text(`Customer Name: ${b.customerName}`, 14, 52);
+        doc.text(`Customer Email: ${b.customerEmail}`, 14, 60);
+        doc.text(`Venue Reserved: ${venueObj.name}`, 14, 68);
+        doc.text(`Event Date: ${b.bookingDate}`, 14, 76);
+        doc.text(`Booking Status: ${b.status}`, 14, 84);
+
+        doc.line(14, 92, 196, 92);
+
+        doc.setFontSize(14);
+        doc.text(`Total Daily Rate Charged: $${venueObj.price || 0}`, 14, 105);
+
+        doc.setFontSize(10);
+        doc.setTextColor(150);
+        doc.text("Thank you for choosing VenueSpot for your event management!", 14, 125);
+
+        doc.save(`Receipt_Booking_${b.id}.pdf`);
+        showToast("PDF Receipt downloaded!");
+    }
+
+    function exportBookingsToCSV() {
+        if (allBookings.length === 0) {
+            showToast("No reservations available to export.");
+            return;
+        }
+
+        let csvStr = "Booking ID,Customer Name,Customer Email,Event Date,Venue ID,Status\n";
+        allBookings.forEach(b => {
+            csvStr += `${b.id},"${b.customerName}","${b.customerEmail}",${b.bookingDate},${b.venue ? b.venue.id : ''},${b.status}\n`;
+        });
+
+        const blob = new Blob([csvStr], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `VenueSpot_Reservations_${new Date().toISOString().split('T')[0]}.csv`;
+        a.click();
+        showToast("Reservations exported to CSV!");
+    }
+
+    function initMap() {
+        if (leafletMap) return;
+
+        leafletMap = L.map('map').setView([39.8283, -98.5795], 4);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(leafletMap);
+
+        allVenues.forEach(v => {
+            if (v.lat && v.lng) {
+                L.marker([v.lat, v.lng]).addTo(leafletMap)
+                    .bindPopup(`<b>${v.name}</b><br>${v.location}<br><strong>$${v.price}/day</strong>`);
+            }
+        });
+    }
+
+    function renderCharts() {
+        const ctx = document.getElementById('revenueChart').getContext('2d');
+
+        const labels = allVenues.map(v => v.name);
+        const dataPrices = allVenues.map(v => {
+            const confirmedCount = allBookings.filter(b => b.venue && b.venue.id === v.id && b.status === 'Confirmed').length;
+            return confirmedCount * v.price;
+        });
+
+        if (revenueChart) revenueChart.destroy();
+
+        revenueChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Generated Revenue ($)',
+                    data: dataPrices,
+                    backgroundColor: 'rgba(79, 70, 229, 0.75)',
+                    borderColor: 'rgba(79, 70, 229, 1)',
+                    borderWidth: 1,
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+    }
+
+    function handleCreateVenue(e) {
+        e.preventDefault();
+        const imgsRaw = document.getElementById('vImages').value.trim();
+        const imgsArray = imgsRaw ? imgsRaw.split(',').map(s => s.trim()) : ["https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=800&q=80"];
+
+        const newVenue = {
+            id: allVenues.length + 101,
+            name: document.getElementById('vName').value,
+            location: document.getElementById('vLocation').value,
+            price: parseFloat(document.getElementById('vPrice').value),
+            capacity: parseInt(document.getElementById('vCapacity').value),
+            catering: document.getElementById('vCatering').value,
+            images: imgsArray,
+            description: document.getElementById('vDesc').value,
+            lat: 37.7749, lng: -122.4194,
+            reviews: []
+        };
+
+        allVenues.push(newVenue);
+        applyFilters();
+        updateStats();
+        showToast("New Venue Spot listed!");
+        closeModal('addVenueModal');
+    }
+
+    function openReviewsModal(venueId) {
+        const v = allVenues.find(x => x.id === venueId);
+        if (!v) return;
+
+        document.getElementById('reviewVenueId').value = v.id;
+        document.getElementById('reviewVenueTitle').innerText = v.name;
+
+        const listContainer = document.getElementById('reviewsList');
+        listContainer.innerHTML = '';
+
+        if (!v.reviews || v.reviews.length === 0) {
+            listContainer.innerHTML = `<div style="text-align:center; color:var(--slate); font-size:0.85rem;">No reviews yet.</div>`;
+        } else {
+            v.reviews.forEach(r => {
+                const stars = '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating);
+                listContainer.innerHTML += `
+                    <div style="background:#f8fafc; padding:0.6rem; border-radius:8px; margin-bottom:0.5rem; border:1px solid var(--border);">
+                        <div style="display:flex; justify-content:space-between; font-weight:700; font-size:0.82rem;"><span>${escapeHtml(r.author)}</span><span style="color:#f59e0b;">${stars}</span></div>
+                        <p style="font-size:0.8rem; color:#475569; margin-top:0.25rem;">${escapeHtml(r.comment)}</p>
+                    </div>`;
+            });
+        }
+        openModal('reviewsModal');
+    }
+
+    function handleAddReview(e) {
+        e.preventDefault();
+        const vId = parseInt(document.getElementById('reviewVenueId').value);
+        const v = allVenues.find(x => x.id === vId);
+        if (v) {
+            if (!v.reviews) v.reviews = [];
+            v.reviews.push({
+                author: document.getElementById('rAuthor').value,
+                rating: parseInt(document.getElementById('rRating').value),
+                comment: document.getElementById('rComment').value,
+                date: new Date().toISOString().split('T')[0]
+            });
+            applyFilters();
+            updateStats();
+            showToast("Review submitted!");
+            openReviewsModal(vId);
+        }
+    }
+
+    function updateStats() {
+        document.getElementById('statVenuesCount').innerText = allVenues.length;
+        const confirmed = allBookings.filter(b => b.status === 'Confirmed');
+        document.getElementById('statBookingsCount').innerText = confirmed.length;
+
+        const totalRev = confirmed.reduce((sum, b) => {
+            const v = allVenues.find(x => x.id === (b.venue ? b.venue.id : 0));
+            return sum + (v ? v.price : 0);
+        }, 0);
+        document.getElementById('statTotalRevenue').innerText = `$${totalRev.toLocaleString()}`;
+
+        let ratedCount = 0, sumAvg = 0;
+        allVenues.forEach(v => {
+            const info = getRatingInfo(v);
+            if (info.count > 0) { sumAvg += parseFloat(info.avg); ratedCount++; }
+        });
+        document.getElementById('statAvgRating').innerText = `${ratedCount > 0 ? (sumAvg / ratedCount).toFixed(1) : "5.0"} ★`;
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('active'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+    function openBookingModal(vId, vName) {
+        document.getElementById('bookingVenueId').value = vId;
+        document.getElementById('bookingVenueTitle').innerText = vName;
+        openModal('bookingModal');
+    }
+    function showToast(msg) {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.innerHTML = `<i class="fa-solid fa-circle-check" style="color:#10b981;"></i> ${msg}`;
+        container.appendChild(toast);
+        setTimeout(() => toast.remove(), 3500);
+    }
+    function escapeHtml(str) { return (str || '').replace(/'/g, "\\'").replace(/"/g, '&quot;'); }
+</script>
+</body>
+</html>
